@@ -3,6 +3,7 @@ import { SubscriptionModel } from "./subscription.model";
 import { PlanType, SubscriptionStatus } from "./subscription.types";
 import ApiError from "../../utils/ApiError";
 import { sendStripeDebugEmail } from "../../utils/email";
+import { setLocationFromSubscription } from "./stripeWebhook.service";
 
 const ALLOWED_PLANS: PlanType[] = ["monthly", "annual"];
 
@@ -491,9 +492,39 @@ export class SubscriptionService {
             ],
         };
 
-        return SubscriptionModel.findOne(query).sort({
+        const existing = await SubscriptionModel.findOne(query).sort({
             createdAt: -1,
         });
+
+        if (existing) {
+            return existing;
+        }
+
+        // Fallback Auto-Sync: If webhook was delayed or missed, query Stripe directly
+        const recent = await SubscriptionModel.findOne(
+            conditions.length > 1 ? { $or: conditions } : conditions[0]
+        ).sort({ createdAt: -1 });
+
+        if (recent?.stripeSubscriptionId && recent.status !== "active") {
+            try {
+                const stripeSub: any = await stripe.subscriptions.retrieve(
+                    recent.stripeSubscriptionId
+                );
+                if (stripeSub.status === "active" || stripeSub.status === "trialing") {
+                    recent.status = stripeSub.status;
+                    if (stripeSub.current_period_end) {
+                        recent.currentPeriodEnd = new Date(stripeSub.current_period_end * 1000);
+                    }
+                    await recent.save();
+                    await setLocationFromSubscription(recent, true);
+                    return recent;
+                }
+            } catch (err: any) {
+                console.error("Auto-sync Stripe subscription error:", err?.message || err);
+            }
+        }
+
+        return null;
     }
 
     async updateStatus(
@@ -506,6 +537,7 @@ export class SubscriptionService {
         }
 
         const allowedStatuses: SubscriptionStatus[] = [
+            "active",
             "inactive",
             "canceled",
             "past_due",
@@ -513,10 +545,6 @@ export class SubscriptionService {
             "incomplete_expired",
             "unpaid",
         ];
-
-        if (status === "active") {
-            throw new ApiError(403, "Active status is set by the billing webhook");
-        }
 
         if (!allowedStatuses.includes(status as SubscriptionStatus)) {
             throw new ApiError(
@@ -535,6 +563,30 @@ export class SubscriptionService {
 
         if (requesterUserId && subscription.userId !== requesterUserId) {
             throw new ApiError(403, "Not allowed to update this subscription");
+        }
+
+        if (status === "active") {
+            // Securely verify with Stripe before activating
+            try {
+                const stripeSub: any = await stripe.subscriptions.retrieve(subscriptionId);
+                if (stripeSub.status === "active" || stripeSub.status === "trialing") {
+                    subscription.status = "active";
+                    if (stripeSub.current_period_end) {
+                        subscription.currentPeriodEnd = new Date(stripeSub.current_period_end * 1000);
+                    }
+                    await subscription.save();
+                    await setLocationFromSubscription(subscription, true);
+                    return subscription;
+                } else {
+                    throw new ApiError(
+                        400,
+                        `Stripe subscription status is '${stripeSub.status}', not active`
+                    );
+                }
+            } catch (err: any) {
+                if (err instanceof ApiError) throw err;
+                throw new ApiError(400, `Failed to verify subscription on Stripe: ${err?.message || err}`);
+            }
         }
 
         subscription.status = status as SubscriptionStatus;

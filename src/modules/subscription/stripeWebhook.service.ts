@@ -25,7 +25,7 @@ const getPeriodEndFromInvoice = (invoice: any): Date | undefined => {
     return new Date(end * 1000);
 };
 
-const setLocationFromSubscription = async (
+export const setLocationFromSubscription = async (
     subscription: { _id: any; deviceId?: string; stripeSubscriptionId?: string } | null,
     premium: boolean
 ) => {
