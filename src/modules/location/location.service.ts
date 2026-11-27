@@ -14,7 +14,8 @@ export class LocationService {
         firebaseToken: string | undefined | null,
         postCode: string,
         deviceId: string,
-        miles: number
+        miles: number,
+        notificationFrequency?: string
     ): Promise<LocationInterface> {
 
         if (!postCode?.trim()) {
@@ -56,7 +57,12 @@ export class LocationService {
             comp.types.includes('postal_town')
         );
 
-        const locationData = {
+        const validFrequencies = ['instant', 'hourly', '6_hourly', '12_hourly', 'daily'];
+        const normalizedFrequency = notificationFrequency && validFrequencies.includes(notificationFrequency.trim().toLowerCase())
+            ? notificationFrequency.trim().toLowerCase()
+            : undefined;
+
+        const locationData: any = {
             firebaseToken: firebaseToken?.trim() || null,
             deviceId,
             postCode,
@@ -70,6 +76,10 @@ export class LocationService {
                 coordinates: [location.lng, location.lat]
             }
         };
+
+        if (normalizedFrequency) {
+            locationData.notificationFrequency = normalizedFrequency;
+        }
 
         // Check if an existing user has this deviceId
         const existingUser = await UserModel.findOne({ deviceId });
@@ -112,6 +122,42 @@ export class LocationService {
         return updated.toObject();
     }
 
+    async updateNotificationFrequency(
+        deviceId: string,
+        frequency: string
+    ): Promise<LocationInterface> {
+        if (!deviceId?.trim()) {
+            throw new ApiError(400, 'Device ID is required');
+        }
+
+        const validFrequencies = ['instant', 'hourly', '6_hourly', '12_hourly', 'daily'];
+        const normalized = frequency?.trim().toLowerCase();
+
+        if (!validFrequencies.includes(normalized)) {
+            throw new ApiError(
+                400,
+                `Invalid notification frequency. Allowed: ${validFrequencies.join(', ')}`
+            );
+        }
+
+        const updated = await LocationModel.findOneAndUpdate(
+            { deviceId: deviceId.trim() },
+            { $set: { notificationFrequency: normalized } },
+            { new: true }
+        );
+
+        if (!updated) {
+            throw new ApiError(404, 'Device location not found. Please register location first.');
+        }
+
+        await UserModel.findOneAndUpdate(
+            { deviceId: deviceId.trim() },
+            { $set: { 'notificationPreferences.frequency': normalized } }
+        );
+
+        return updated.toObject();
+    }
+
     async getDevicesNearItem(lng: number, lat: number) {
 
         //const maxDistanceMeters =  radiusMiles * 1609.34;
@@ -142,7 +188,8 @@ export class LocationService {
                     deviceId: 1,
                     user: 1,
                     distanceInMiles: 1,
-                    miles: 1 // user preference
+                    miles: 1, // user preference
+                    notificationFrequency: 1
                 }
             }
         ]);

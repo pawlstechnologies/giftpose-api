@@ -129,32 +129,66 @@ class CategoryService {
 
 
 
-  // async updateCategory(id: string, data: any) {
-  //   const category = await CategoryModel.findByIdAndUpdate(id, data, { new: true });
-  //   if (!category) throw new ApiError(404, "Category not found");
-  //   return category;
-  // }
+  async updateCategory(id: string, data: any) {
+    if (data.name) {
+      data.slug = data.name.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/\s+/g, "-");
+    }
+    const category = await CategoryModel.findByIdAndUpdate(id, data, { new: true });
+    if (!category) throw new ApiError(404, "Category not found");
+    return category;
+  }
 
-  // async updateSubCategory(id: string, data: any) {
-  //   const sub = await SubCategoryModel.findByIdAndUpdate(id, data, { new: true });
-  //   if (!sub) throw new ApiError(404, "SubCategory not found");
-  //   return sub;
-  // }
+  async deleteCategory(id: string) {
+    const category = await CategoryModel.findById(id);
+    if (!category) throw new ApiError(404, "Category not found");
+    
+    // Find all subcategories for this category
+    const subs = await SubCategoryModel.find({ categoryId: id });
+    const subIds = subs.map(s => s._id);
+    
+    // Delete all contents in these subcategories
+    if (subIds.length > 0) {
+      await ContentModel.deleteMany({ subcategoryId: { $in: subIds } });
+    }
+    // Delete all subcategories
+    await SubCategoryModel.deleteMany({ categoryId: id });
+    // Delete category
+    await category.deleteOne();
+    return true;
+  }
 
-  // async deleteCategory(id: string) {
-  //   const category = await CategoryModel.findById(id);
-  //   if (!category) throw new ApiError(404, "Category not found");
-  //   await SubCategoryModel.deleteMany({ category: id });
-  //   await category.deleteOne();
-  //   return true;
-  // }
+  async updateSubCategory(id: string, data: any) {
+    if (data.name) {
+      data.slug = data.name.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/\s+/g, "-");
+    }
+    const sub = await SubCategoryModel.findByIdAndUpdate(id, data, { new: true });
+    if (!sub) throw new ApiError(404, "SubCategory not found");
+    return sub;
+  }
 
-  // async deleteSubCategory(id: string) {
-  //   const sub = await SubCategoryModel.findById(id);
-  //   if (!sub) throw new ApiError(404, "SubCategory not found");
-  //   await sub.deleteOne();
-  //   return true;
-  // }
+  async deleteSubCategory(id: string) {
+    const sub = await SubCategoryModel.findById(id);
+    if (!sub) throw new ApiError(404, "SubCategory not found");
+    await ContentModel.deleteMany({ subcategoryId: id });
+    await sub.deleteOne();
+    return true;
+  }
+
+  async updateContent(id: string, data: any) {
+    if (data.name) {
+      data.slug = data.name.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/\s+/g, "-");
+    }
+    const content = await ContentModel.findByIdAndUpdate(id, data, { new: true });
+    if (!content) throw new ApiError(404, "Content not found");
+    return content;
+  }
+
+  async deleteContent(id: string) {
+    const content = await ContentModel.findById(id);
+    if (!content) throw new ApiError(404, "Content not found");
+    await content.deleteOne();
+    return true;
+  }
 }
 
 export default new CategoryService();

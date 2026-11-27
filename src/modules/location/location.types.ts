@@ -16,4 +16,5 @@ export interface LocationInterface {
     miles: number;
     adEnabled: boolean;
     isPremium: boolean;
+    notificationFrequency?: 'instant' | 'hourly' | '6_hourly' | '12_hourly' | 'daily';
 }   

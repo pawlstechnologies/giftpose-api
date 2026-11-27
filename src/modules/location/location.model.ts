@@ -10,6 +10,11 @@ const locationSchema = new Schema<LocationModel>(
         postCode: { type: String, required: true, trim: true },
         adEnabled: { type: Boolean, default: true }, // ads are enabled by default
         isPremium: { type: Boolean, default: false },
+        notificationFrequency: {
+            type: String,
+            enum: ['instant', 'hourly', '6_hourly', '12_hourly', 'daily'],
+            default: 'instant'
+        },
         lat: { type: Number, required: true },
         lng: { type: Number, required: true },
 

@@ -1,6 +1,14 @@
 import { Request, Response } from "express";
 import categoryService from "./category.service";
-import { createCategoryValidator, createSubCategoryValidator, updateCategoryValidator, createContentValidator, paginationValidator } from "./category.validation";
+import {
+  createCategoryValidator,
+  createSubCategoryValidator,
+  updateCategoryValidator,
+  updateSubCategoryValidator,
+  createContentValidator,
+  updateContentValidator,
+  paginationValidator,
+} from "./category.validation";
 
 export const createCategory = async (req: Request, res: Response) => {
   const { error } = createCategoryValidator.validate(req.body);
@@ -103,32 +111,48 @@ export const searchCategories = async (req: Request, res: Response) =>{
 
 
 
-// interface CategoryParams {
-//   id: string;
-// }
+interface EntityParams {
+  id: string;
+}
 
-// export const updateCategory = async (req: Request<CategoryParams>, res: Response) => {
-//   const { error } = updateCategoryValidator.validate(req.body);
-//   if (error) return res.status(400).json({ message: error.message });
+export const updateCategory = async (req: Request<EntityParams>, res: Response) => {
+  const { error } = updateCategoryValidator.validate(req.body);
+  if (error) return res.status(400).json({ message: error.message });
 
-//   const data = await categoryService.updateCategory(req.params.id, req.body);
-//   res.json({ success: true, data });
-// };
+  const data = await categoryService.updateCategory(req.params.id, req.body);
+  res.json({ success: true, message: "Category updated successfully", data });
+};
 
-// export const updateSubCategory = async (req: Request<CategoryParams>, res: Response) => {
-//   const data = await categoryService.updateSubCategory(req.params.id, req.body);
-//   res.json({ success: true, data });
-// };
+export const deleteCategory = async (req: Request<EntityParams>, res: Response) => {
+  await categoryService.deleteCategory(req.params.id);
+  res.json({ success: true, message: "Category deleted successfully" });
+};
 
-// export const deleteCategory = async (req: Request<CategoryParams>, res: Response) => {
-//   await categoryService.deleteCategory(req.params.id);
-//   res.json({ success: true, message: "Category deleted" });
-// };
+export const updateSubCategory = async (req: Request<EntityParams>, res: Response) => {
+  const { error } = updateSubCategoryValidator.validate(req.body);
+  if (error) return res.status(400).json({ message: error.message });
 
-// export const deleteSubCategory = async (req: Request<CategoryParams>, res: Response) => {
-//   await categoryService.deleteSubCategory(req.params.id);
-//   res.json({ success: true, message: "SubCategory deleted" });
-// };
+  const data = await categoryService.updateSubCategory(req.params.id, req.body);
+  res.json({ success: true, message: "SubCategory updated successfully", data });
+};
+
+export const deleteSubCategory = async (req: Request<EntityParams>, res: Response) => {
+  await categoryService.deleteSubCategory(req.params.id);
+  res.json({ success: true, message: "SubCategory deleted successfully" });
+};
+
+export const updateContent = async (req: Request<EntityParams>, res: Response) => {
+  const { error } = updateContentValidator.validate(req.body);
+  if (error) return res.status(400).json({ message: error.message });
+
+  const data = await categoryService.updateContent(req.params.id, req.body);
+  res.json({ success: true, message: "Content updated successfully", data });
+};
+
+export const deleteContent = async (req: Request<EntityParams>, res: Response) => {
+  await categoryService.deleteContent(req.params.id);
+  res.json({ success: true, message: "Content deleted successfully" });
+};
 
 
 

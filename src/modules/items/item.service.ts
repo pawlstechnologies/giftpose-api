@@ -20,6 +20,7 @@ import {
     sendNewItemAlertEmail
 } from "../../utils/email";
 import NotificationModels from "../notification/notification.models";
+import { NotificationDigestService } from "../notification/notificationDigest.service";
 import { LocationService } from "../location/location.service";
 import { sendBulkPushNotification, sendPushNotification } from "../../utils/push";
 import OpenAI from "openai";
@@ -935,7 +936,8 @@ export default class ItemService {
                         deviceId: alert.deviceId,
                         userId: dev?.user,
                         firebaseToken: alert.firebaseToken || dev?.firebaseToken,
-                        distanceInMiles: dev?.distanceInMiles || 0
+                        distanceInMiles: dev?.distanceInMiles || 0,
+                        notificationFrequency: (dev as any)?.notificationFrequency || 'instant'
                     });
                 }
             }
@@ -966,8 +968,10 @@ export default class ItemService {
                     ]
                 }).lean();
 
-                // A. Send Push Notification if token exists
-                if (d.firebaseToken) {
+                // A. Send Push Notification: Instant or Digest Queue
+                const isInstant = !d.notificationFrequency || d.notificationFrequency === 'instant';
+
+                if (isInstant && d.firebaseToken) {
                     await sendBulkPushNotification(
                         [d.firebaseToken],
                         alertTitle,
@@ -978,6 +982,17 @@ export default class ItemService {
                             type: 'New_Item_Alert'
                         }
                     );
+                } else if (!isInstant) {
+                    await NotificationDigestService.queueDigestItem({
+                        deviceId: d.deviceId,
+                        userId: d.userId,
+                        firebaseToken: d.firebaseToken,
+                        itemId: String(item._id),
+                        itemName: item.name,
+                        itemDescription: item.description,
+                        distanceInMiles: d.distanceInMiles,
+                        frequency: d.notificationFrequency as any
+                    });
                 }
 
                 // B. Insert In-App Notification

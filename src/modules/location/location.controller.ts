@@ -6,7 +6,7 @@ const locationService = new LocationService();
 
 export const fetchPostcodeLocation = async (req: Request, res: Response) => {
   const locationService = new LocationService();
-  const { firebaseToken, postcode, deviceId, miles } = req.body;
+  const { firebaseToken, postcode, deviceId, miles, notificationFrequency } = req.body;
 
   if (!postcode?.trim()) {
     return res.status(400).json({ message: 'Postcode is required' });
@@ -25,7 +25,8 @@ export const fetchPostcodeLocation = async (req: Request, res: Response) => {
       firebaseToken,
       postcode,
       deviceId,
-      Number(miles)
+      Number(miles),
+      notificationFrequency
     );
 
     // res.status(201).json(locationData);
@@ -36,6 +37,31 @@ export const fetchPostcodeLocation = async (req: Request, res: Response) => {
     });
 
 
+  } catch (error: any) {
+    res.status(error.statusCode || 500).json({
+      message: error.message || 'Internal server error'
+    });
+  }
+};
+
+export const updateNotificationFrequency = async (req: Request, res: Response) => {
+  const { deviceId, frequency } = req.body;
+
+  if (!deviceId?.trim()) {
+    return res.status(400).json({ message: 'Device ID is required' });
+  }
+
+  if (!frequency?.trim()) {
+    return res.status(400).json({ message: 'Frequency is required' });
+  }
+
+  try {
+    const updated = await locationService.updateNotificationFrequency(deviceId, frequency);
+    res.status(200).json({
+      status: true,
+      message: 'Notification frequency updated successfully',
+      data: updated
+    });
   } catch (error: any) {
     res.status(error.statusCode || 500).json({
       message: error.message || 'Internal server error'

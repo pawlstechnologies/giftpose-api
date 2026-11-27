@@ -11,7 +11,7 @@ export const authLimiter = rateLimit({
 // General limiter
 export const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100
+  max: process.env.NODE_ENV === 'development' ? 5000 : 100
 });
 
 // Helmet config

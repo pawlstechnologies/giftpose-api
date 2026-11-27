@@ -27,7 +27,7 @@ class NotificationService {
         return orConditions.length > 1 ? { $or: orConditions } : { deviceId };
     }
 
-    async getNotifications(deviceId: string, limit = 20, offset = 0) {
+    async getNotifications(deviceId: string, limit = 100, offset = 0) {
         const query = await this.buildDeviceOrUserQuery(deviceId);
 
         const rawNotifications = await NotificationModel.find(query)

@@ -9,7 +9,7 @@ interface Params {
 export const getNotifications = async (req: Request<Params>, res: Response) => {
     try {
         const { deviceId } = req.params;
-        const { limit = 20, offset = 0 } = req.query;
+        const { limit = 100, offset = 0 } = req.query;
 
         const data = await NotificationService.getNotifications(
             deviceId,

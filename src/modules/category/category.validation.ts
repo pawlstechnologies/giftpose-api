@@ -20,8 +20,20 @@ export const createContentValidator = Joi.object({
 
 
 export const updateCategoryValidator = Joi.object({
-  name: Joi.string(),
-  status: Joi.string().valid("Active", "Inactive"),
+  name: Joi.string().optional(),
+  status: Joi.string().valid("Active", "Inactive").optional(),
+});
+
+export const updateSubCategoryValidator = Joi.object({
+  name: Joi.string().optional(),
+  categoryId: Joi.string().optional(),
+  status: Joi.string().valid("Active", "Inactive").optional(),
+});
+
+export const updateContentValidator = Joi.object({
+  name: Joi.string().optional(),
+  subcategoryId: Joi.string().optional(),
+  status: Joi.string().valid("Active", "Inactive").optional(),
 });
 
 export const paginationValidator = Joi.object({

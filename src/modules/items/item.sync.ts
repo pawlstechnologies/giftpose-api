@@ -12,6 +12,7 @@ import { sendNewItemAlertEmail } from '../../utils/email';
 import { UserModel } from '../onboarding/auth.model';
 
 import NotificationModels from "../notification/notification.models"; //"../notification/notification.models";
+import { NotificationDigestService } from "../notification/notificationDigest.service";
 
 
 // const pushService = new PushNotificationService();
@@ -264,7 +265,8 @@ class TrashNothingSyncService {
                                 deviceId: alert.deviceId,
                                 userId: device?.user,
                                 firebaseToken: alert.firebaseToken || device?.firebaseToken,
-                                distanceInMiles: device?.distanceInMiles || 0
+                                distanceInMiles: device?.distanceInMiles || 0,
+                                notificationFrequency: (device as any)?.notificationFrequency || 'instant'
                             };
                         })
                     );
@@ -273,13 +275,15 @@ class TrashNothingSyncService {
 
                     if (!matchedDevices.length) continue;
 
-                    const tokens = matchedDevices
+                    // 1. Instant push notifications
+                    const instantTokens = matchedDevices
+                        .filter((d) => !d.notificationFrequency || d.notificationFrequency === 'instant')
                         .map((d) => d.firebaseToken)
                         .filter(Boolean);
 
-                    if (tokens.length) {
+                    if (instantTokens.length) {
                         await sendBulkPushNotification(
-                            tokens,
+                            instantTokens,
                             `${item.name} near you 📍`,
                             `${item.description || ''}`.trim(),
                             {
@@ -288,6 +292,22 @@ class TrashNothingSyncService {
                                 type: 'New_Item_Alert'
                             }
                         );
+                    }
+
+                    // 2. Queue digest push notifications for batched intervals
+                    for (const d of matchedDevices) {
+                        if (d.notificationFrequency && d.notificationFrequency !== 'instant') {
+                            await NotificationDigestService.queueDigestItem({
+                                deviceId: d.deviceId,
+                                userId: d.userId,
+                                firebaseToken: d.firebaseToken,
+                                itemId: String(item._id),
+                                itemName: item.name,
+                                itemDescription: item.description,
+                                distanceInMiles: d.distanceInMiles,
+                                frequency: d.notificationFrequency as any
+                            });
+                        }
                     }
 
                     const img = item.thumbnail || item.imageUrls?.[0] || '';
